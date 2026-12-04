@@ -53,7 +53,7 @@ Nothing needs to be installed inside ChimeraX for the main workflow: the p-value
 - Downloads are cached in `single_domains/alphafold_cache`, so running the same command again continues where it stopped.
 - Run it without arguments for a guided mode, or with `-h` for all options.
 
-Proteins without an AlphaFold DB model (listed in `errors.csv`) can be predicted with ColabFold or AlphaFold3 and parsed with the scripts in [`ext_scr/`](ext_scr/README.md).
+> **Not using AlphaFold DB models?** `get_domains_using_pae.py` only works on models downloaded from AlphaFold DB, together with their PAE files. For **local models**, such as predictions from **ESMFold / ESMFold2**, ColabFold or AlphaFold3, or any structure files **without a PAE file**, use the Phenix-based domain parsing in [`ext_scr/`](ext_scr/README.md#local-models-without-pae-esmfold--esmfold2--other-predictors). It splits `.pdb`/`.cif` models into domains from the structure alone, and its output goes straight into step 2. This includes proteins listed in `errors.csv` because they have no AlphaFold DB model.
 
 ### 2. Fit all domains into the density
 Each domain is fitted into the density with ChimeraX `fitmap` (no-GUI mode, in parallel). For each domain, the script saves the best-fit PDB, a screenshot, all fits as a CSV, and p-values for the fits (`<domain>_pvalues.csv`). The results are summarised in `fit_logs.txt` and `fit_logs_revised.csv` (sorted by BH-adjusted p-value, then correlation about mean).
@@ -92,6 +92,7 @@ Scripts involved:
 
 ## Extended scripts
 See [`ext_scr/README.md`](ext_scr/README.md) for:
+- **Local models without PAE**: ESMFold / ESMFold2 predictions, or any `.pdb`/`.cif` models that have no PAE file, split into domains with Phenix
 - Phenix-based domain parsing (the original DomainFit v1 steps 1-3)
 - ColabFold / AlphaFold3 predictions for proteins missing from AlphaFold DB
 - Extra plots: p-value diagnostic PDFs, polar plots, solutions across many densities
