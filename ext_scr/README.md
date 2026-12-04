@@ -3,8 +3,7 @@
 These scripts are optional and not needed for the main workflow (see the [main README](../README.md)). `source_env.sh` puts them on your PATH as well, so you can run them by name.
 
 Extra requirements, only for the scripts that use them:
-- **Phenix** 1.21 or higher (https://phenix-online.org/): the `process_predicted_models*.py` scripts
-- **BioPython**: the `process_predicted_models*.py` scripts (`pip install biopython`)
+- **Phenix** 1.21 or higher (https://phenix-online.org/): `process_predicted_models.py`
 - **scipy**: `plot_domain_histogram.py`
 - **pandas inside ChimeraX**: `save_domains_from_info.py` (through `save_domain_single_from_info.py`) and `write_pdb_length.py` run inside ChimeraX and need pandas there:
 
@@ -21,12 +20,12 @@ Extra requirements, only for the scripts that use them:
 - **ESMFold2** predictions. ESMFold2 computes a PAE (`result.pae`), but it writes only the mmCIF unless you save the PAE yourself.
 - any other `.pdb`/`.cif` models: other predictors, homology models, edited structures.
 
-`process_predicted_models.py` and `process_predicted_models_adaptive.py` split the models into domains from the structure alone (Phenix `process_predicted_model`, using the pLDDT in the B-factor column). No PAE file is needed.
+`process_predicted_models.py` splits the models into domains from the structure alone (Phenix `process_predicted_model`, using the pLDDT in the B-factor column). No PAE file is needed.
 
 1. Put all models in one folder, one file per protein, named after the protein (e.g. `P69905.pdb` or `P69905.cif`). ESMFold2 writes mmCIF (`result.complex.to_mmcif()`), which works as it is.
 2. Parse them into domains (Phenix must be sourced):
 
-		process_predicted_models_adaptive.py my_models domains 10 split_model_by_compact_regions=True
+		process_predicted_models.py my_models domains 10
 
 3. Save each domain as a single PDB, keeping 40-1000 residues:
 
@@ -34,7 +33,7 @@ Extra requirements, only for the scripts that use them:
 
 4. Fit `single_domains` with `fit_domains_in_chimerax.py` (main workflow, step 2).
 
-If you do have a PAE file for each model (AlphaFold-format JSON named `<model>.json` next to `<model>.pdb`, e.g. saved from ESMFold2 or written by `rank_AF3_models.py`), use `process_predicted_models_using_pae.py` in step 2 instead. Steps 1-3 below show the same tools used on AlphaFold DB downloads.
+If you do have PAE files (AlphaFold-format JSON named `<model>.json` or `<model>_pae.json` next to each model, e.g. saved from ESMFold2 or written by `rank_AF3_models.py`), add `--pae` in step 2. Models without a PAE file are still processed, without PAE. Steps 1-3 below show the same tools used on AlphaFold DB downloads.
 
 ## Phenix-based domain parsing (DomainFit v1 steps 1-3)
 `get_domains_using_pae.py` in the main folder replaces these steps. Use them if you want Phenix's `process_predicted_model` domain parsing, or to parse your own predictions (see the next section).
@@ -50,17 +49,16 @@ If you do have a PAE file for each model (AlphaFold-format JSON named `<model>.j
 The ID list must be free of special characters, otherwise you get a Unicode utf-8 error.
 
 ### 2. Parse the models into domains with Phenix
-Phenix must be sourced. This writes domain-parsed PDBs (`*domains.pdb`) and domain info files (`*.domains`, DPAM format).
+Phenix must be sourced. `process_predicted_models.py` reads every `.pdb`/`.cif` in the input folder and writes domain-parsed models (`<model>_domains.pdb`) and domain info files (`<model>.domains`, e.g. `D1<TAB>10-150`, or `D2<TAB>151-200,320-410` for a domain made of several pieces). Models that Phenix could not process are listed in `failed_models.txt`.
 
-	process_predicted_models.py pdb_files domains nocpu
+	process_predicted_models.py pdb_files domains nocpu [--pae] [--adaptive] [phenix options]
 
-Adaptive version (used in the example), with Phenix options passed through:
+- No phenix options: `split_model_by_compact_regions=True` is used. Any `key=value` options you give replace this default and are passed to `phenix.process_predicted_model`.
+- `--pae` also uses the PAE file of each model (`<model>.json` or `<model>_pae.json`), as in https://github.com/tristanic/pae_to_domains. Raise pae_graph_resolution from 1 to 5 for more domains:
 
-	process_predicted_models_adaptive.py pdb_files domains 10 split_model_by_compact_regions=True
+		process_predicted_models.py pdb_files domains 10 --pae pae_graph_resolution=1
 
-Using the PAE file (https://github.com/tristanic/pae_to_domains). Raise pae_graph_resolution from 1 to 5 for more domains:
-
-	process_predicted_models_using_pae.py pdb_files domains nocpu pae_graph_resolution=1
+- `--adaptive` sets `maximum_domains` to about 1 domain per 100 residues for each model (rarely needed).
 
 ### 3. Save each domain as a single PDB
 Writes one PDB (plus a screenshot) per domain, keeping domains between minResidueNo and maxResidueNo residues. Runs ChimeraX in parallel.
