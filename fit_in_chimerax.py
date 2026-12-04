@@ -12,7 +12,6 @@ import sys,os,time
 import os.path
 import inspect
 from datetime import datetime
-import subprocess
 script_dir=os.path.dirname(os.path.realpath(__file__))
 
 
@@ -90,12 +89,16 @@ if sys.platform == 'darwin': #MacOS
 if useMacOs == 0 :
 	run(session, 'save %s/%s.png width 1500 super 3' % (output_dir, model_basename))
 
-# Generate p_values
-cmd = f'Rscript {script_dir}/pval_from_solutions.R {outlist} correlation_about_mean'
-print(f'start {cmd}', datetime.now())
-status = subprocess.call(cmd, shell=True)
-# We don't extract P-values here anymore because pandas is broken in ChimeraX
-print(f'end {cmd}', datetime.now()) 
+# Generate p_values in-process (numpy only, works with ChimeraX's own Python)
+sys.path.insert(0, script_dir)
+from pval_from_solutions import compute_pvalues
+print('start p-values', datetime.now())
+try:
+	pv = compute_pvalues(outlist, 'correlation_about_mean')
+except Exception as e:
+	print(f'WARNING: p-value calculation failed for {outlist}: {e}')
+	pv = None
+print('end p-values', datetime.now())
 
 # Extract the unique temp log path passed as the 7th argument
 # We use -1 to get the last argument passed, which is our temp log path
@@ -103,11 +106,17 @@ temp_log_path = sys.argv[-1]
 
 try:
     with open(temp_log_path, "w") as log:
-        # Find the path to the P-value CSV created by the Rscript
+        # P-value CSV written by pval_from_solutions.py
         pval_file = os.path.join(output_dir, model_basename + '_pvalues.csv')
-        
-        # Write basic metrics + the path to the P-value file
-        log.write('%s,%d,%0.4f,%0.4f,%0.4f,%0.4f,%0.4f,%s\n' % (
+        if pv is None:
+            pval_fields = 'NA,nan,nan,nan,nan'
+        else:
+            pval_fields = '%s,%.15g,%.15g,%.15g,%.15g' % (
+                pv['best_row'], pv['best_corr_about_mean'], pv['eta0'],
+                pv['best_pvalue'], pv['best_bh'])
+
+        # Basic metrics, P-value file, then the best hit's p-value stats
+        log.write('%s,%d,%0.4f,%0.4f,%0.4f,%0.4f,%0.4f,%s,%s\n' % (
             model_basename, 
             model.chains[0].num_existing_residues, 
             best_corr, 
@@ -115,7 +124,8 @@ try:
             difference, 
             worst_best_corr, 
             range,
-            pval_file
+            pval_file,
+            pval_fields
         ))
     print(f"Worker finished: {model_basename}")
 except Exception as e:

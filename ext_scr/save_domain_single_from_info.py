@@ -9,7 +9,6 @@ Note: if the .domains not exist, save the entire file
 from chimerax.core.commands import run
 import os.path
 import sys,os
-import pandas as pd
 
 input_cif = sys.argv[1]
 input_domain = sys.argv[2]
@@ -43,10 +42,12 @@ log_file = output_dir + '/domain_logs.txt'
 log = open(log_file, "a")
 
 
-df = pd.read_csv(f"{input_domain}", sep="\t", header=None)
-
-domain_names = df[0]
-domain_ranges = df[1]
+# .domains file: one domain per line, "<name><TAB><ranges>", e.g. "D1\t10-150,200-260"
+# (plain Python, so no pandas is needed inside ChimeraX)
+with open(input_domain) as fh:
+	rows = [line.rstrip("\n").split("\t") for line in fh if line.strip()]
+domain_names = [r[0].strip() for r in rows]
+domain_ranges = [r[1].strip() for r in rows]
 
 
 for chainNo in range(len(domain_names)):

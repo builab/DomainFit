@@ -6,5 +6,5 @@ DOMAIN_FIT="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 # Export variables
 export DOMAIN_FIT
 
-# Add script directory to PATH if needed
-export PATH="$DOMAIN_FIT:$PATH"
+# Main scripts and extended scripts (ext_scr) on the PATH
+export PATH="$DOMAIN_FIT:$DOMAIN_FIT/ext_scr:$PATH"

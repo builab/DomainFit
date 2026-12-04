@@ -35,7 +35,7 @@ if __name__ == "__main__":
     print("Starting\n")
     # Check if the number of arguments is correct
     if len(sys.argv) != 3:
-        print("Usage: copy_colabfold_predictions.py source_directory destination_directory")
+        print("Usage: copy_AF3_predictions.py source_directory destination_directory")
         sys.exit(1)
 
     # Get source and destination directories from command line arguments

@@ -1,102 +1,130 @@
-# DomainFit example
+# DomainFit example (v2.0 workflow)
 
-## Goal: Find the identity of the domain beloging to [density2.mrc](density2.mrc)
+## Goal
+Find the protein whose domain fits the density [density2.mrc](density2.mrc), out of 164 candidate proteins in [list_proteins.csv](list_proteins.csv).
 
+The example uses the main v2.0 workflow, which needs only ChimeraX and Python (no Phenix, no R):
 
-## Step 1: Download the AlphaFold model from AFDB 
+| Step | Script | Output |
+|---|---|---|
+| 1. Get domains | `get_domains_using_pae.py` | `single_domains/` |
+| 2. Fit domains | `fit_domains_in_chimerax.py` | `solutions/` |
+| 3. Analyse | `visualize_fit_stats.py`, `load_tophits_in_chimerax.py`, `filter_solution_list.py` | plots, ChimeraX session, filtered list |
+| 4. Clean up | `clean_up_solutions.py` | smaller `solutions/` |
 
-Fetching AlphaFold PDBs from a list of UniprotID. The [`list_proteins.csv`](list_proteins.csv) is a shortened list with 164 proteins. The output will be all the PDB models downloaded from AFDB in the pdb_files directory
+## Before you start
+Install DomainFit as described in the [README](../README.md), then run the example from this folder:
 
-	getAlphaFoldPDBs.py --ilist list_proteins.csv --odir pdb_files
-	
-If there are missing proteins, they will be recorded in `missingAF.log` file. The missing proteins tend to be big proteins > 100kD. In this case, there are 4 missing proteins. You can predict them using ColabFold or AlphaFold. 
+	conda activate DomainFit
+	source DOMAIN_FIT_DIR/source_env.sh
+	cd DOMAIN_FIT_DIR/example
 
-Note: For the sake of the example, just ignore it and skip to Step 2. Otherwise, continue to Step 1b to predict all the missing proteins.
+Step 1 needs internet access to the AlphaFold DB (alphafold.ebi.ac.uk).
 
-> I7M688  
-I7LWA5  
-I7LU47  
-Q230X9
+## Step 1: Get single-domain PDBs from AlphaFold DB
+For each protein in `list_proteins.csv`, this step:
+- downloads the AlphaFold DB model and its PAE file
+- splits the protein into domains using the PAE plot (5 Å threshold)
+- leaves out low-confidence residues (pLDDT < 50)
+- saves every domain of 40-1000 amino acids as its own PDB in `single_domains`. The upper limit catches proteins where the splitting fails.
 
-## Step 1b: Predict the missing proteins using Colabfold
-If you predict these proteins using Colabfold notebook, download all the result files and move in Colabfold_output (no subfolders).
-Otherwise, using localcolabfold [https://github.com/YoshitakaMo/localcolabfold], it is easy to run colabfold in batch
+	get_domains_using_pae.py -i list_proteins.csv -t 5 --min-length 40 --max-length 1000 -o single_domains
 
-First, download all the fasta files listed in the `missingAF.log` file and then predict all the fasta files in batch.
-  
-	mkdir fasta colabfold_pred
-	retrieve_fasta_from_uniprot.py --ilist missingAF.log --odir fasta
-	colabfold_batch fasta colabfold_pred
+The UniProt ID column of the CSV is found automatically. Domains are named `<UniProtID>_D<n>.pdb`, e.g. `Q238X3_D1.pdb`, `Q238X3_D2.pdb`.
 
-Now, copy and rename all the rank_001 pdb files (top rank out of 5 predictions from ColabFold) to the downloaded AlphaFold folder
+What to check in `single_domains`:
+- `domains.csv`: every kept domain with its residue range, mean PAE and mean pLDDT.
+- `discarded_domains.csv`: domains outside the 40-1000 residue range.
+- `domain_histograms.png`: domains per protein and residues per domain.
+- `errors.csv`: proteins that could not be processed. In this example, 4 proteins (I7M688, I7LWA5, I7LU47, Q230X9) have no AlphaFold DB model. They tend to be big proteins (> 100 kDa). For the example, just ignore them (see [Proteins missing from AlphaFold DB](#proteins-missing-from-alphafold-db) below).
 
-	copy_colabfold_predictions.py colabfold_pred pdb_files
+To see how a protein was split, add `--plot`. It saves `<ID>_PAE.png`, the PAE plot with each domain boxed in red. If a protein looks under-split (one domain where you expect two), try a lower threshold, e.g. `-t 4`. If it has many small domains, try a higher one, e.g. `-t 8`.
 
+Downloads are cached in `single_domains/alphafold_cache`. If the run stops (network error, Ctrl+C), run the same command again and it continues without downloading again.
 
-## Step 2: Automatically divide the PDBs into domains
-Note: Phenix must be sourced if it is not in the path
-This step segments the PDB in `pdb_files` directory automatically into domains and writes the domain info (.domains) in the `domains` directory with the DPAM format.
-
-	process_predicted_models_adaptive.py pdb_files domains 10 split_model_by_compact_regions=True
-
-In this case, using 10 processors speeds up the calculation a lot.
-Example of a domain info file: `Q238X3.domains`
-
-> D1	10-21  
-D2	32-157  
-D3	183-223
-
-
-## Step 3: Saving domain-separated PDBs to using domain info files from the previous step.
-
-We will save one PDB for each domain in `single_domains` directory. In this step, we also filter all domains < 40 amino acids & > 1000 amino acids (the upper range is for the case the domain segmentation fails) using 10 processors.
-
-	save_domains_from_info.py pdb_files domains single_domains 40 1000 10
-
-This process writes out 344 PDB files of single domains in `single_domain` directory.
-
-## Step 4: fit_domains_in_chimerax.py
-Fitting all domains from `single_domains` folder in the `density2.mrc` using ChimeraX: Take each domain and fit it into the density automatically using ChimeraX built-in function *fitmap* in no screen mode. The script writes best fitted position of PDB for each domain in `solutions` folder. The script also generates a non-sorted csv file and sorted csv file (`solutions/fit_logs.csv` and `solutions/fit_logs_revised.csv`) to document all hits and their respective values (number of residues, correlation, overlap, correlation about mean, p-value etc.). You need to determine the map level from ChimeraX (here 0.886) and the resolution of the search (here 4 Å). We use 10 processors here but if your machine has more, use more since ChimeraX will be run in no screen mode and require small memory for the small density.
+## Step 2: Fit all domains into the density
+Every domain in `single_domains` is fitted into `density2.mrc` with the ChimeraX `fitmap` command. ChimeraX runs with no screen, many domains at a time. The arguments are:
+- **map level** (0.886): read it from ChimeraX for your density.
+- **resolution** of the search (4 Å).
+- **number of initial placements** per domain (200).
+- **number of processors** (10). Use more if your machine has them: each ChimeraX process needs little memory for a small density.
 
 	fit_domains_in_chimerax.py single_domains solutions density2.mrc 0.886 4 200 10
 
-Alternatively, if you want to see how the complete AlphaFold2 models fit into the density, you can run this script for all PDBs in `pdb_files` directory. You might got lucky if the tertiary structure of the AlphaFold2 model is good. With this, you need to use more initial search placement (400-800) and also use a bigger segmented density. Since here it is only a demonstration, just run the command below to see if you found the protein.
+For each domain, `solutions` contains:
+- `<domain>_bestfit.pdb`: the best-fit position
+- `<domain>.png`: a screenshot (Linux only)
+- `<domain>.csv`: all fits
+- `<domain>_pvalues.csv`: the fits with their p-values
 
-	fit_domains_in_chimerax.py pdb_files_ solutions_complete density2.mrc 0.886 4 400 10
-	
+The p-values are computed inside ChimeraX during the fit.
 
-## Step 5: Analysing results
+The summary of all domains is in:
+- `solutions/fit_logs.txt`: one line per domain: number of residues, best correlation, correlation about mean, eta0, p-value and Benjamini-Hochberg (BH) adjusted p-value.
+- `solutions/fit_logs_revised.csv`: the same, sorted by BH-adjusted p-value (best first), then by correlation about mean. This is the file the analysis scripts use.
 
-### Visualize the p-value & correlations
-You can look at the `solutions/fit_logs_revised.csv` in Excel for details. For a quick visualization of the overall fitting
+If the run was interrupted, rebuild `fit_logs_revised.csv` from the per-domain p-value files:
+
+	generate_fit_log_revised.py solutions solutions
+
+**Optional: fit the complete models.** To see how the complete AlphaFold models fit, fit the full models that step 1 downloaded to `single_domains/alphafold_cache`. You might get lucky if the tertiary structure of the model is good. Full models need more initial placements (400-800) and a bigger segmented density. As a demonstration:
+
+	fit_domains_in_chimerax.py single_domains/alphafold_cache solutions_complete density2.mrc 0.886 4 400 10
+
+## Step 3: Analyse the results
+
+### Plot p-values against correlation
+Open `solutions/fit_logs_revised.csv` in Excel for the details. For a quick overview of all fits:
 
 	visualize_fit_stats.py solutions/fit_logs_revised.csv
-	
-	
-A graph of -log10(pvalue) and -log10(BenjaminiHochberg_adjusted_pvalue) vs. Normalized correlation coefficient should show up. The graph is also saved as `solutions/summaryplot.eps`. In this case, the top 2 hits (right top corner) are clearly distinct from other solutions. So, they are likely paralogs.
 
+This plots -log10(p-value) and -log10(BH-adjusted p-value) against the normalized correlation coefficient (correlation about mean). The plot is also saved as `solutions/summaryplot.eps`. Add a minimum size in amino acids to leave out small domains, e.g. `visualize_fit_stats.py solutions/fit_logs_revised.csv 80`.
+
+True hits stand apart in the top right corner. In the run shown below, the top 2 hits are clearly distinct from all other solutions, so they are likely paralogs.
 
 ![summaryplot](https://github.com/builab/DomainFit/blob/main/example/summaryplot.png?raw=true)
 
-
-### Visualize the top hits in ChimeraX
-Generate a .cxc file to load the top hits for visualization in ChimeraX. Here, we choose to load only the top 5 hits with the minimum size of 80 amino acids. Size filtering is helpful in filtering small domains fitting wrongly with good correlations.
+### View the top hits in ChimeraX
+Write a ChimeraX command file (`load_tophits.cxc`) that opens the density and the best-fit PDBs of the top hits. Here it loads the top 2 hits of at least 80 amino acids. The size filter removes small domains that reach good correlations by chance.
 
 	load_tophits_in_chimerax.py density2.mrc solutions 2 80
 
-ChimeraX is supposed to open from the terminal. If it is not, open the `load_tophits.cxc` using ChimeraX manually. The domains are sorted by rank in ChimeraX, #2 = rank 1, #3 = rank 2, etc. As you can clearly see, the top 2 hits are paralogs (PACRG paralogs)
+ChimeraX should open from the terminal. If it does not, open `load_tophits.cxc` in ChimeraX yourself. The hits are ordered by rank: model #2 is rank 1, #3 is rank 2, and so on. In the run shown below, the top 2 hits are the two PACRG paralogs.
 
+![tophits](https://github.com/builab/DomainFit/blob/main/example/tophits.png?raw=true)
 
-![summaryplot](https://github.com/builab/DomainFit/blob/main/example/tophits.png?raw=true)
+Note: the two figures come from an earlier DomainFit version, which made its domains with Phenix. With v2.0 domains, the domain names and exact values can differ.
 
+### Filter the solution list by size
+Write a new solution list without domains of 80 amino acids or fewer:
 
-### Filter the solution list file size
-Generate a new .csv file with a minimum size in amino acids filtering. Filter all domains < 100 amino acids. The output .csv will contain NO domain with a size < 100 amino acids. A new solution list file `solutions_example/fit_logs_revised_min80.csv` is created in this case.
+	filter_solution_list.py solutions/fit_logs_revised.csv 80
 
-	filter_solution_list.py solutions/fit_log_revised.csv 80
-	
-	
-## Step 6: Clean up results
-Once you are done analyzing and found your data, you can clean up the data. The script reads `fit_log_revised.csv` file in the provided directory and only keeps the top X (10 in this case) hits.
+This creates `solutions/fit_logs_revised_min80.csv`.
+
+### Optional: p-value diagnostic plots
+For a closer look at how the p-values of the top hits were computed (score histograms, the fitted null model, sorted p-values), make one PDF per hit for the top 10 hits:
+
+	generate_pvalue_plots.py solutions/fit_logs_revised.csv 10
+
+## Step 4: Clean up
+When you have found your protein, clean up the solutions folder. The script reads `fit_logs_revised.csv` and keeps only the files of the top 10 hits:
 
 	clean_up_solutions.py solutions 10
+
+## Proteins missing from AlphaFold DB
+To include the 4 proteins without an AlphaFold DB model (listed in `single_domains/errors.csv`):
+1. Predict them with ColabFold, AlphaFold3, ESMFold or ESMFold2.
+2. Split the predictions into domains with the scripts in [`ext_scr/`](../ext_scr/README.md#local-models-without-pae-esmfold--esmfold2--other-predictors). These need Phenix, but not a PAE file.
+3. Fit the resulting domains as in step 2.
+
+For example, with localcolabfold:
+
+	retrieve_fasta_from_uniprot.py --ilist missing_ids.txt --odir fasta
+	colabfold_batch fasta colabfold_pred
+	copy_colabfold_predictions.py colabfold_pred my_models
+	process_predicted_models.py my_models domains 10
+	save_domains_from_info.py my_models domains single_domains_extra 40 1000 10
+	fit_domains_in_chimerax.py single_domains_extra solutions_extra density2.mrc 0.886 4 200 10
+
+`missing_ids.txt` is a text file with one UniProt ID per line (the IDs from `errors.csv`).

@@ -3,7 +3,7 @@
 
 """
 @Authors Jerry Gao & Huy Bui
-Script to generate R stats (z_score histgram etc) for top hits used in manuscript.
+Script to generate p-value stats (z_score histogram etc) for top hits used in manuscript.
 """
 
 import sys,os, subprocess
@@ -11,23 +11,26 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 script_dir=os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.dirname(script_dir))  # main DomainFit folder
+from pval_from_solutions import compute_pvalues
 
 
 def print_usage ():
-	print("usage: generate_Rplot.py solutions_list number_of_tophits")
+	print("usage: generate_pvalue_plots.py solutions_list number_of_tophits")
 	print("\tsolutions_list the revised csv file")
 	print("\tnumber_of_tophits Number of hit included in pdf generation (default = 10)")
-	print("eg: generate_Rplot.py solutions_density1/fit_logs_revised.csv 100")
+	print("eg: generate_pvalue_plots.py solutions_density1/fit_logs_revised.csv 100")
 	sys.exit()
 	
 def generate_Rpdf (outlist, model_basename):
-	''' Use R to generate the stat '''
-	print(f"Generating R stats for {outlist}")
-	cmd = f"Rscript {script_dir}/pval_from_solutions.R {outlist} correlation_about_mean {model_basename}"
-	status = subprocess.call(cmd, shell=True)
-	if status != 0:
-		print(f"Error in {cmd}. Exiting...")	
-	return status
+	''' Generate the p-value stats and diagnostic plots (<model_basename>_pvalue.pdf) '''
+	print(f"Generating p-value stats for {outlist}")
+	try:
+		compute_pvalues(outlist, "correlation_about_mean", model_basename)
+	except Exception as e:
+		print(f"Error generating p-value stats for {outlist}: {e}")
+		return 1
+	return 0
 	
 if __name__ == "__main__":
 	if len(sys.argv) < 2:
