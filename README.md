@@ -9,6 +9,8 @@ Update v1.3.1: 2026/05/14 Fix problem with AFDB v6
 
 Update v1.3: 2026/01/05 Updated with tqdm progress bar similar to DomainSeeker
 
+Update v1.4: 2026/12/03 R is no longer needed: p-values are computed in Python (fdrtool method), directly inside ChimeraX. DomainFit is now licensed under GPL-3.0.
+
 Update v1.2: 2025/01/20 Now using MIT license.
 
 Update: 2024/06/15 parsing using PAE is a lot better. From AFDB, you can download the json in the same folder as the PDB. With ColabFold prediction, use the copy_colabfold_predictions.py. With AF3, it is a bit tricky. You can use the rank_AF3_models.py and copy_AF3_predictions.py but it is not as straightforward to use.
@@ -26,11 +28,9 @@ Update: 2024/06/15 parsing using PAE is a lot better. From AFDB, you can downloa
 	
         BioPython
         pandas (should be ok with both panda 1.0 and 2.0), numpy=2.0
+        matplotlib (only for the diagnostic p-value PDFs)
 
-6. **Rscript** 3.6.3 or higher  (https://cran.r-project.org/)
-
-        fdrtool
-        psych
+R is no longer required: the p-value statistics (previously pval_from_solutions.R with fdrtool & psych) are now computed in Python by pval_from_solutions.py (numpy only).
 
 ## Installation
 
@@ -66,16 +66,7 @@ In Linux, look for the installed ChimeraX folder and open the terminal and type:
     /usr/lib/ucsf-chimerax/bin/python3.11  -m pip install pandas==2.2.3
 
 
-R with fdrtool & psych
-
-     Download R from https://cran.r-project.org/ and install
-     Start R in a terminal
-     $R
-     >>install.packages('fdrtool', repos='http://cran.us.r-project.org')
-     >>install.packages('psych', repos='http://cran.us.r-project.org')
-     >> quit()
-     Save workspace image? [y/n/c]: n
-
+Note: the p-value calculation (pval_from_solutions.py) only needs numpy, so fit_in_chimerax.py runs it directly inside ChimeraX. Nothing extra needs to be installed in ChimeraX for it.
 
 
 Before usage
@@ -92,7 +83,7 @@ Scripts:
     - save_domain_single_from_info.py
 - fit_domains_in_chimerax.py
     - fit_in_chimerax.py
-    - pval_from_solutions.R
+    - pval_from_solutions.py
     
 Other utility scripts:
 - getAlphaFoldPAEs.py
@@ -237,13 +228,25 @@ Fetching AlphaFold predicted alignment error from a list of Uniprot IDs. Not use
 	getAlphaFoldPAEs.py --ilist list_proteins.csv --odir pdb_files --ignore_existing
 
 ### generate_Rplot.py
-Generate PDF for the R-plot to see the statistical calculation for top hit domains.
+Generate a PDF of diagnostic plots (score histograms, fitted null model, sorted p-values) to see the statistical calculation for top hit domains. Despite the name, this no longer needs R.
 
 > Input: solution_dir/fit_log_revised.csv file, number of top hits to plot.
 
 > Output: A PDF file for each domain in the solution folder
 
  	generate_Rplot.py solution_dir/fit_log_revised.csv 10
+
+### pval_from_solutions.py
+Compute p-values for one ChimeraX fit log. Imported by fit_in_chimerax.py (runs inside ChimeraX, numpy only); can also be run on its own. It replaces the former pval_from_solutions.R and uses the same method as fdrtool with statistic="normal", cutoff.method="pct0", pct0=0.95. It writes the same *_pvalues.csv columns.
+
+> Input: the solution csv written by ChimeraX, the score column (default correlation_about_mean), optional prefix for a diagnostic PDF
+
+> Output: solution_pvalues.csv (and prefix_pvalue.pdf if a prefix is given)
+
+	pval_from_solutions.py solution_dir/domain.csv correlation_about_mean [solution_dir/domain]
+
+## License
+DomainFit is free software, licensed under the GNU General Public License v3.0 or later (see [LICENSE](LICENSE)). The p-value calculation follows the method of the GPL-licensed R package fdrtool (Strimmer 2008).
 
 ## Citation
 If you use DomainFit for your work, please cite the following publication:

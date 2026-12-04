@@ -13,6 +13,8 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 script_dir=os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, script_dir)
+from pval_from_solutions import compute_pvalues
 
 
 def print_usage ():
@@ -23,13 +25,14 @@ def print_usage ():
 	sys.exit()
 	
 def generate_Rpdf (outlist, model_basename):
-	''' Use R to generate the stat '''
-	print(f"Generating R stats for {outlist}")
-	cmd = f"Rscript {script_dir}/pval_from_solutions.R {outlist} correlation_about_mean {model_basename}"
-	status = subprocess.call(cmd, shell=True)
-	if status != 0:
-		print(f"Error in {cmd}. Exiting...")	
-	return status
+	''' Generate the p-value stats and diagnostic plots (<model_basename>_pvalue.pdf) '''
+	print(f"Generating p-value stats for {outlist}")
+	try:
+		compute_pvalues(outlist, "correlation_about_mean", model_basename)
+	except Exception as e:
+		print(f"Error generating p-value stats for {outlist}: {e}")
+		return 1
+	return 0
 	
 if __name__ == "__main__":
 	if len(sys.argv) < 2:

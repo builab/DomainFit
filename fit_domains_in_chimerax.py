@@ -47,43 +47,39 @@ if __name__ == "__main__":
         with open(part_path, "r") as f_in:
             raw_data = f_in.read().strip()
             if not raw_data:
+                os.remove(part_path)
                 continue
             
+            # Domain,NoRes,Best,Second,Diff,Worst,Range,pval_csv,
+            # best_row,Corr_about_mean,Eta0,Pvalue,BH_adjusted_Pvalue
+            # (p-values computed by fit_in_chimerax.py; pval_csv may contain commas)
             parts = raw_data.split(',')
-            if len(parts) < 8:
+            if len(parts) < 13:
+                print(f"Incomplete log for {log_name}: {raw_data}")
+                os.remove(part_path)
                 continue
-            
-            pval_csv = parts[7]
-            if os.path.exists(pval_csv):
+            head, tail = parts[:7], parts[-5:]
+            if tail[0] == 'NA':
+                print(f"No p-values for {head[0]} (see ChimeraX output)")
+            else:
                 try:
-                    p_df = pd.read_csv(pval_csv, sep='\s*,\s*', engine='python').dropna()
+                    all_rows.append({
+                        "Domain": head[0],
+                        "NoRes": int(head[1]),
+                        "Best_Corr": float(head[2]),
+                        "Second_Best_Corr": float(head[3]),
+                        "Diff": float(head[4]),
+                        "Worst_Corr": float(head[5]),
+                        "Range": float(head[6]),
+                        "P_val_best_fit": tail[0],  # row number of the best fit in the fit log
+                        "Corr_about_mean": float(tail[1]),
+                        "Eta0": float(tail[2]),
+                        "Pvalue": float(tail[3]),
+                        "BH_adjusted_Pvalue": float(tail[4]),
+                    })
+                except ValueError as e:
+                    print(f"Data error for {head[0]}: {e}")
 
-                    # Select the row with the best (lowest) BH_adjusted_Pvalue
-                    # Column index 41 = BH_adjusted_Pvalue
-                    best_idx = p_df.iloc[:, 41].astype(float).idxmin()
-                    best_row = p_df.loc[best_idx]
-
-                    # CLEANING: Strip extra quotes from the R output if they exist
-                    p_val_raw = str(best_row.iloc[0]).replace('"', '').replace("'", "")
-                    
-                    row = {
-                        "Domain": parts[0],
-                        "NoRes": int(parts[1]),
-                        "Best_Corr": float(parts[2]),
-                        "Second_Best_Corr": float(parts[3]),
-                        "Diff": float(parts[4]),
-                        "Worst_Corr": float(parts[5]),
-                        "Range": float(parts[6]),
-                        "P_val_best_fit": p_val_raw,  # Cleaned value
-                        "Corr_about_mean": best_row.iloc[26],
-                        "Eta0": best_row.iloc[39],
-                        "Pvalue": best_row.iloc[38],
-                        "BH_adjusted_Pvalue": best_row.iloc[41]
-                    }
-                    all_rows.append(row)
-                except Exception as e:
-                    print(f"Data error for {parts[0]}: {e}")
-        
         os.remove(part_path)
 
     if os.path.exists(temp_logs_dir):
