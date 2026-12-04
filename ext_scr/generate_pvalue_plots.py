@@ -11,15 +11,15 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 script_dir=os.path.dirname(os.path.realpath(__file__))
-sys.path.insert(0, script_dir)
+sys.path.insert(0, os.path.dirname(script_dir))  # main DomainFit folder
 from pval_from_solutions import compute_pvalues
 
 
 def print_usage ():
-	print("usage: generate_Rplot.py solutions_list number_of_tophits")
+	print("usage: generate_pvalue_plots.py solutions_list number_of_tophits")
 	print("\tsolutions_list the revised csv file")
 	print("\tnumber_of_tophits Number of hit included in pdf generation (default = 10)")
-	print("eg: generate_Rplot.py solutions_density1/fit_logs_revised.csv 100")
+	print("eg: generate_pvalue_plots.py solutions_density1/fit_logs_revised.csv 100")
 	sys.exit()
 	
 def generate_Rpdf (outlist, model_basename):
