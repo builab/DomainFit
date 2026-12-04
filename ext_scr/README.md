@@ -4,15 +4,9 @@ These scripts are optional and not needed for the main workflow (see the [main R
 
 Extra requirements, only for the scripts that use them:
 - **Phenix** 1.21 or higher (https://phenix-online.org/): `process_predicted_models.py`
-- **scipy**: `plot_domain_histogram.py`
-- **pandas inside ChimeraX**: `save_domains_from_info.py` (through `save_domain_single_from_info.py`) and `write_pdb_length.py` run inside ChimeraX and need pandas there:
-
-		# macOS
-		/Applications/ChimeraX-1.7.1.app/Contents/bin/python3.11 -m pip install pandas
-		# Linux
-		/usr/lib/ucsf-chimerax/bin/python3.11 -m pip install pandas==2.2.3
-
-  On macOS, also set `chimerax_path` in `save_domains_from_info.py`.
+- **scipy**: `plot_domain_histogram.py` (`pip install scipy`)
+- Nothing extra inside ChimeraX: `save_domain_single_from_info.py` and `write_pdb_length.py` run inside ChimeraX without pandas.
+- On macOS, set `chimerax_path` in `save_domains_from_info.py` to your ChimeraX binary.
 
 ## Local models without PAE (ESMFold / ESMFold2 / other predictors)
 `get_domains_using_pae.py` in the main folder needs AlphaFold DB models together with their PAE files. Use the scripts below instead when your models are **local files without a PAE file**, for example:

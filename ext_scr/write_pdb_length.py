@@ -11,7 +11,7 @@ chimerax --nogui --offscreen --cmd "runscript write_pdb_length.py /path/to/pdbs 
 from chimerax.core.commands import run
 import os.path
 import sys, os
-import pandas as pd
+import csv
 import glob
 
 # Get command line arguments
@@ -70,51 +70,55 @@ for pdb_file in pdb_file_list:
         pdb_files.append(os.path.basename(pdb_file))
         num_residues.append(0)
 
-# Create DataFrame with the results
-df = pd.DataFrame({
-    'pdb_file': pdb_files,
-    'num_residues': num_residues
-})
+# Results table (plain Python, so no pandas is needed inside ChimeraX)
+rows = list(zip(pdb_files, num_residues))
+
+def write_table(path, table):
+    with open(path, 'w', newline='') as fh:
+        writer = csv.writer(fh)
+        writer.writerow(['pdb_file', 'num_residues'])
+        writer.writerows(table)
 
 # Write to CSV file in current directory
 output_csv = 'pdb_residue_counts.csv'
-df.to_csv(output_csv, index=False)
+write_table(output_csv, rows)
 
 # Filter proteins within the specified range
 print(f"\nFiltering data...")
-print(f"Total files before filtering: {len(df)}")
+print(f"Total files before filtering: {len(rows)}")
 print(f"Range: {minAA} to {maxAA} residues")
 
 # Debug: show some examples
 print("\nSample data:")
-for i, row in df.head().iterrows():
-    print(f"  {row['pdb_file']}: {row['num_residues']} residues")
+for name, count in rows[:5]:
+    print(f"  {name}: {count} residues")
 
-filtered_df = df[(df['num_residues'] >= minAA) & (df['num_residues'] <= maxAA)].copy()
+filtered = [(name, count) for name, count in rows if minAA <= count <= maxAA]
 
-print(f"Files after filtering: {len(filtered_df)}")
+print(f"Files after filtering: {len(filtered)}")
 
 # Create a simple list file with filtered PDB names
 filtered_list_file = f'pdb_list_{minAA}_{maxAA}AA.txt'
 with open(filtered_list_file, 'w') as f:
-    for pdb_file in filtered_df['pdb_file']:
-        f.write(f"{pdb_file}\n")
+    for name, _ in filtered:
+        f.write(f"{name}\n")
 
 # Also create a CSV with only filtered results
 filtered_csv = f'pdb_filtered_{minAA}_{maxAA}AA.csv'
-filtered_df.to_csv(filtered_csv, index=False)
+write_table(filtered_csv, filtered)
 
 print(f"\nResults written to: {output_csv}")
 print(f"Filtered CSV written to: {filtered_csv}")
 print(f"Filtered list written to: {filtered_list_file}")
 print(f"Processed {len(pdb_files)} files total.")
-print(f"Found {len(filtered_df)} files with {minAA}-{maxAA} residues.")
+print(f"Found {len(filtered)} files with {minAA}-{maxAA} residues.")
 
 # Display summary statistics
+counts = [count for _, count in rows]
 print(f"\nSummary:")
 print(f"  - Total files processed: {len(pdb_files)}")
-print(f"  - Files in range ({minAA}-{maxAA} AA): {len(filtered_df)}")
-print(f"  - Average residues (all): {df['num_residues'].mean():.1f}")
-print(f"  - Average residues (filtered): {filtered_df['num_residues'].mean():.1f}" if len(filtered_df) > 0 else "  - No files in specified range")
-print(f"  - Min residues: {df['num_residues'].min()}")
-print(f"  - Max residues: {df['num_residues'].max()}")
+print(f"  - Files in range ({minAA}-{maxAA} AA): {len(filtered)}")
+print(f"  - Average residues (all): {sum(counts) / len(counts):.1f}")
+print(f"  - Average residues (filtered): {sum(c for _, c in filtered) / len(filtered):.1f}" if len(filtered) > 0 else "  - No files in specified range")
+print(f"  - Min residues: {min(counts)}")
+print(f"  - Max residues: {max(counts)}")

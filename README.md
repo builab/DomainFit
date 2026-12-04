@@ -15,13 +15,15 @@ Try the [example](example/example.md) to test your installation.
 
 ## Requirements
 - **ChimeraX** 1.5 or higher (https://www.cgl.ucsf.edu/chimerax/)
-- **Python** 3.10 or higher with numpy, pandas, matplotlib and tqdm
+- **Python** 3.10 or higher, tested with numpy 2.1, pandas 2.2.3, matplotlib and tqdm
 
 ## Installation
 
+It is easiest to use a conda environment, to avoid conflicts between numpy versions (1 and 2):
+
 	conda create -n DomainFit python=3.10
 	conda activate DomainFit
-	pip install numpy pandas matplotlib tqdm
+	pip install numpy==2.1 pandas==2.2.3 matplotlib tqdm
 
 	git clone https://github.com/builab/DomainFit.git
 	cd DomainFit
@@ -35,7 +37,7 @@ This puts both the main scripts and the `ext_scr/` scripts on your PATH.
 
 On macOS, set `chimerax_path` in `fit_domains_in_chimerax.py` and `load_tophits_in_chimerax.py` to your ChimeraX binary, e.g. `/Applications/ChimeraX-1.10.1.app/Contents/MacOS/ChimeraX`.
 
-Nothing needs to be installed inside ChimeraX for the main workflow: the p-value calculation only uses numpy, which ChimeraX already includes.
+**No need to install pandas (or anything else) with ChimeraX's Python.** Earlier versions of DomainFit needed pandas inside ChimeraX. Now the scripts that run inside ChimeraX use only numpy, which ChimeraX already includes. This applies to the extended scripts in `ext_scr/` too. BioPython and R are no longer needed either.
 
 ## Workflow
 
