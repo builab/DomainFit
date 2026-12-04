@@ -95,6 +95,7 @@ Scripts:
     - pval_from_solutions.R
     
 Other utility scripts:
+- get_domains_using_pae.py (AFDB download + PAE domain parsing in one step)
 - getAlphaFoldPAEs.py
 - retrieve_fasta_from_uniprot.py
 - copy_colabfold_predictions.py
@@ -153,6 +154,17 @@ Saving domain-separated pdbs using info from the previous step: Parse through do
 
 	save_domains_from_info.py pdb_files domains single_domains minResidueNo maxResidueNo nocpu
 
+
+### Alternative to steps 1-3: get domains directly from AFDB (no Phenix)
+get_domains_using_pae.py downloads each AlphaFold DB model and its PAE file, splits the protein into domains (PAE graph with a 3D-contact bonus, spectral splitting) and writes one PDB per domain, ready for step 4. Residues with pLDDT < 50 are left out. Needs only numpy (matplotlib optional for plots).
+
+> Input: A list of UniProt IDs (CSV/TSV/text, column detected automatically) or IDs typed with -u
+
+> Output: single_domains/<ID>_D<n>.pdb, domains.csv, discarded_domains.csv, errors.csv, domain_histograms.png (+ <ID>_PAE.png with --plot)
+
+	get_domains_using_pae.py -i list_proteins.csv -t 5 --min-length 40 --max-length 1000 -o single_domains
+
+Run it without arguments for a guided mode, or use -h for all options. Downloads are cached in <output>/alphafold_cache, so re-running continues where it stopped.
 
 ### 4. Fit all domains into ChimeraX
 Fitting using ChimeraX: Take each domain and fit it into the density automatically using ChimeraX built in function fitmap. Output pdb saves the fit orientation. Additional screenshots are taken of each domain fitted into the density. A CSV file is generated to document all hits and their respective values (correlation, overlay, overlap, etc.). The default map level is set to 0.034 and a map resolution of 5 Å. Make sure to change this value to the corresponding value for your density.
